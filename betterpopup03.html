@@ -1,0 +1,1407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>D3 Org Chart</title>
+
+<script src="https://d3js.org/d3.v7.min.js"></script>
+
+<style>
+  body { margin:0; font-family:Arial; overflow:hidden; }
+
+  svg { width:100vw; height:100vh; background:#0f172a; }
+
+  .link {
+    stroke:#64748b;
+    stroke-opacity:0.6;
+    stroke-width:1.5px;
+  }
+
+  .node circle {
+    stroke:#fff;
+    stroke-width:1.5px;
+  }
+
+  .node text {
+    fill:white;
+    font-size:12px;
+    pointer-events:none;
+  }
+
+  .node.active circle {
+    stroke:#fbbf24;
+    stroke-width:3px;
+  }
+
+  #popup {
+    position:absolute;
+    background:#1e293b;
+    color:white;
+    padding:12px;
+    border-radius:10px;
+    font-size:13px;
+    display:none;
+    min-width:180px;
+    box-shadow:0 10px 25px rgba(0,0,0,0.4);
+  }
+
+  #popup.show { display:block; }
+
+  .row { margin-top:6px; }
+  button {
+    margin-left:6px;
+    cursor:pointer;
+  }
+</style>
+</head>
+
+<body>
+
+<svg></svg>
+<div id="popup"></div>
+
+<script>
+
+// -------------------- SIZE --------------------
+const width = window.innerWidth;
+const height = window.innerHeight;
+
+// -------------------- SVG + GROUP (IMPORTANT FOR ZOOM) --------------------
+const svg = d3.select("svg");
+const g = svg.append("g");
+
+// -------------------- SAMPLE DATA --------------------
+const data = {
+  name: "Γενικός Διευθυντής Σταυρίδης Δημήτριος",
+  type: "core",
+  phone: "2413511189",
+  email: "d.stavridis@thessaly.gov.gr",
+  department: "Γενική Διεύθυνση Περιφερειακής Αγροτικής Οικονομίας",
+  children: [
+    {
+      name: "Δ/νση Αγροτικής Οικονομίας",
+      type: "department",
+      phone: "2101111111",
+      email: "agro@example.gr",
+      department: "Δ/ντης Κλεισιάρη Μαρία",
+      children: [
+        {
+          name: "Προϊστάμενος Κλεισιάρη Μαρία",
+          type: "director",
+          phone: "2102222222",
+          email: "kleisiari@example.gr",
+          department: "Τμήμα Προγραμματισμού",
+          children: [
+            {
+              name: "Γκίζα Βασιλική",
+              type: "Υπάλληλος",
+              phone: "2103333333",
+              email: "gkiza@example.gr",
+              department: "Τμήμα Προγραμματισμού"
+            },
+            {
+              name: "Κατσιλέρος Γεώργιος",
+              type: "Υπάλληλος",
+              phone: "2103333334",
+              email: "katsileros@example.gr",
+              department: "Τμήμα Προγραμματισμού"
+            },
+            {
+              name: "Παπαδοπούλου Αγγελική ",
+              type: "Υπάλληλος",
+              phone: "2103333334",
+              email: "katsileros@example.gr",
+              department: "Τμήμα Προγραμματισμού"
+            }
+          ]
+        },
+		{
+          name: "Προϊστάμενος Σαμαρά Ζωή",
+          type: "director",
+          phone: "2102222222",
+          email: "kleisiari@example.gr",
+          department: "Τμήμα Φυτικής και Ζωϊκής Παραγωγής και Αλιείας",
+          children: [
+            {
+              name: "Δικάρου Ευαγγελία ",
+              type: "Υπάλληλος",
+              phone: "2103333333",
+              email: "gkiza@example.gr",
+              department: "Τμήμα Προγραμματισμού"
+            },
+            {
+              name: "Σταμούλης Παναγιώτης ",
+              type: "Υπάλληλος",
+              phone: "2103333334",
+              email: "katsileros@example.gr",
+              department: "Τμήμα Προγραμματισμού"
+            },
+			{
+              name: "Χαχόπουλος Ευάγγελος",
+              type: "Υπάλληλος",
+              phone: "2103333334",
+              email: "katsileros@example.gr",
+              department: "Τμήμα Προγραμματισμού"
+            }
+          ]
+        },
+		{
+          name: "Προϊστάμενος Κανάκης Γεώργιος",
+          type: "director",
+          phone: "2102222222",
+          email: "kleisiari@example.gr",
+          department: "Τμήμα Προβολής και Προώθησης Αγροτικών Προϊόντων",
+          children: [
+            {
+              name: "Γεωργιάδου Γεωργία",
+              type: "Υπάλληλος",
+              phone: "2103333333",
+              email: "gkiza@example.gr",
+              department: "Τμήμα Προγραμματισμού"
+            }
+          ]
+        }
+		,
+		{
+          name: "Προϊστάμενος Χαλιβέρα Ανθή ",
+          type: "director",
+          phone: "2102222222",
+          email: "kleisiari@example.gr",
+          department: "Τμήμα Διοικητικής και Γραμματειακής Υποστήριξης",
+        }
+      ]
+    },
+    {
+      name: "Δ/νση Αγροτικής Οικονομίας ΠΕ Λάρισας",
+      type: "department",
+      phone: "2101111112",
+      email: "agro2@example.gr",
+      department: "Δ/ντης Πίχλιβας Δημήτριος",
+      children: [
+        {
+          name: "Προϊστάμενος Σταματοπούλου Αναστασία",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Τμήμα Προστασίας Φυτών, Ποιοτικού και Φυτοϋγειονομικού Ελέγχου",
+          children: [
+            {
+              name: "Δραγοΐδου Αικατερίνη ",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Τμήμα Προστασίας Φυτών, Ποιοτικού και Φυτοϋγειονομικού Ελέγχου"
+            },
+            {
+              name: "Εξάρχου Αγγελική",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Τμήμα Προστασίας Φυτών, Ποιοτικού και Φυτοϋγειονομικού Ελέγχου"
+            },
+            {
+              name: "Κατσίκα Ελένη",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Τμήμα Προστασίας Φυτών, Ποιοτικού και Φυτοϋγειονομικού Ελέγχου"
+            },
+            {
+              name: "Λιακατάς Αθανάσιος",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Τμήμα Προστασίας Φυτών, Ποιοτικού και Φυτοϋγειονομικού Ελέγχου"
+            },
+            {
+              name: "Ντίνος Αλέξανδρος",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Τμήμα Προστασίας Φυτών, Ποιοτικού και Φυτοϋγειονομικού Ελέγχου"
+            },
+            {
+              name: "Τριανταφύλλου Καλλιόπη",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Τμήμα Προστασίας Φυτών, Ποιοτικού και Φυτοϋγειονομικού Ελέγχου"
+            }
+          ]
+        },
+		{
+          name: "Προϊστάμενος Παπατζέλου Βασιλική",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Φυτικής Παραγωγής",
+          children: [
+            {
+              name: "Κιτσικούδη Δέσποινα",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Φυτικής Παραγωγής"
+            },
+            {
+              name: "Κουμπούρας Θεοχάρης",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Φυτικής Παραγωγής"
+            },
+            {
+              name: "Κωνσταντινίδου Μαρία",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Φυτικής Παραγωγής"
+            },
+            {
+              name: "Νικολάου Αμαλία",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Φυτικής Παραγωγής"
+            },
+            {
+              name: "Παπαδημητρίου Ελένη",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Φυτικής Παραγωγής"
+            },
+            {
+              name: "Παπαναστασίου Παναγιώτης",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Φυτικής Παραγωγής"
+            },
+            {
+              name: "Παππάς Ιωάννης",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Φυτικής Παραγωγής"
+            }
+          ]
+        },
+		{
+          name: "Προϊστάμενος Ζιώγας Κωνσταντίνος",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Αγροτικής Ανάπτυξης και Εφαρμογών Π.Ε. Λάρισας",
+          children: [
+            {
+              name: "Δομοξούδη Μαρία ",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Αγροτικής Ανάπτυξης και Εφαρμογών Π.Ε. Λάρισας"
+            },
+            {
+              name: "Τσάτσα Αναστασία",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Αγροτικής Ανάπτυξης και Εφαρμογών Π.Ε. Λάρισας"
+            },
+          ]
+        },
+		{
+          name: "Προϊστάμενος Τσιάχα Βασιλική",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Ζωικής Παραγωγής",
+          children: [
+            {
+              name: "Ζιωγάκης Αλέξανδρος",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Αγροτικής Ανάπτυξης και Εφαρμογών Π.Ε. ΛΤμήμα Ζωικής Παραγωγήςσας"
+            },
+            {
+              name: "Μουλάς Κωνσταντίνος",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Ζωικής Παραγωγής"
+            },
+			{
+              name: "Μπατζηλιώτης Στέργιος",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Ζωικής Παραγωγής"
+            }
+          ]
+        },
+		{
+          name: "Προϊστάμενος Χύτα Ελένη",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Αλιείας",
+          children: [
+            {
+              name: "Πατάκη Ζωή",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Αλιείας"
+            }
+          ]
+        },
+		{
+          name: "Προϊστάμενος Κουστίκας Γεώργιος",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Αγροτικής Οικονομίας Ελασσόνας",
+          children: [
+            {
+              name: "Τσόγκα Σοφία",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Αγροτικής Οικονομίας Ελασσόνας"
+            }
+          ]
+        },
+		{
+          name: "Προϊστάμενος Μαλάκου Αθηνά",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Αγροτικής Οικονομίας Τυρνάβου",
+          children: [
+            {
+              name: "Χαρχαντής Δημήτριος",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Αγροτικής Οικονομίας Τυρνάβου"
+            }
+          ]
+        },
+		{
+          name: "Προϊστάμενος Σπανός Βασίλειος",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Γεωργικών μηχανημάτων και Αγροτικού εξηλεκτρισμού",
+          children: [
+            {
+              name: "Ζαφειρίου Σωτηρία",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Γεωργικών μηχανημάτων και Αγροτικού εξηλεκτρισμού"
+            },
+			{
+              name: "Μπότα Ευαγγελία",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Γεωργικών μηχανημάτων και Αγροτικού εξηλεκτρισμού"
+            },
+			{
+              name: "Νικολάου Ευστράτιος",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Γεωργικών μηχανημάτων και Αγροτικού εξηλεκτρισμού"
+            },
+			{
+              name: "Παπαδήμας Κωνσταντίνος",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Γεωργικών μηχανημάτων και Αγροτικού εξηλεκτρισμού"
+            }
+          ]
+        },
+		{
+          name: "Προϊστάμενος Πίχλιβας Δημήτριος",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Αγροτικής Οικονομίας Φαρσάλων",
+          children: [
+            {
+              name: "Γκέβρος Ιωάννης",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Αγροτικής Οικονομίας Φαρσάλων"
+            },
+			{
+              name: "Δημακοπούλου Κωνσταντία",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Αγροτικής Οικονομίας Φαρσάλων"
+            },
+			{
+              name: "Μπουλούτσος Κωνσταντίνος",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Αγροτικής Οικονομίας Φαρσάλων"
+            },
+			{
+              name: "Ξυνογαλάς Νίκος",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Αγροτικής Οικονομίας Φαρσάλων"
+            }
+          ]
+        },
+		{
+          name: "Προϊστάμενος Χρόνη Βασιλική",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Διοικητικής και Γραμματειακής Υποστήριξης",
+          children: [
+            {
+              name: "Γκαρέλη Χρυσούλα",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Διοικητικής και Γραμματειακής Υποστήριξης"
+            },
+			{
+              name: "Νατσίδης Παναγιώτης",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Διοικητικής και Γραμματειακής Υποστήριξης"
+            },
+			{
+              name: "Ρέτζιος Αθανάσιος",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Διοικητικής και Γραμματειακής Υποστήριξης"
+            }
+          ]
+        }
+      ]
+    },
+	{
+      name: "Δ/νση Αγροτικής Οικονομίας ΠΕ Μαγνησίας κ ΠΕ Σποράδων",
+      type: "department",
+      phone: "2101111112",
+      email: "agro2@example.gr",
+      department: "Δ/ντης Τζώρτζη Αλεξάνδρα",
+      children: [
+        {
+          name: "Προϊστάμενος Τζώρτζη Αλεξάνδρα",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Προστασίας Φυτών, Ποιοτικού και Φυτοϋγειονομικού Ελέγχου",
+          children: [
+            {
+              name: "Γεωργατζή Δήμητρα",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Προστασίας Φυτών, Ποιοτικού και Φυτοϋγειονομικού Ελέγχου"
+            },
+            {
+              name: "Δημητριάδου Μαρία",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Προστασίας Φυτών, Ποιοτικού και Φυτοϋγειονομικού Ελέγχου"
+            }
+          ]
+        },
+		{
+          name: "Προϊστάμενος Τσαγανού Φωτούλα ",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Φυτικής Παραγωγής",
+          children: [
+            {
+              name: "Νιζάμης Δημήτριος",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Φυτικής Παραγωγής"
+            },
+            {
+              name: "Στασινού Αμαλία",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Φυτικής Παραγωγής"
+            },
+            {
+              name: "Τσίτσικα Ευθυμία",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Φυτικής Παραγωγής"
+            }
+          ]
+        },
+		{
+          name: "Προϊστάμενος Σαμαρά Μαρία",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Αγροτικής Ανάπτυξης και Εφαρμογών",
+          children: [
+            {
+              name: "Ναθαναηλίδου Μυροφόρα",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Αγροτικής Ανάπτυξης και Εφαρμογών"
+            },
+            {
+              name: "Ντέλλα Αλεξία",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Αγροτικής Ανάπτυξης και Εφαρμογών"
+            },
+            {
+              name: "Χαλάτσης Αρτέμιος",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Αγροτικής Ανάπτυξης και Εφαρμογών"
+            }
+          ]
+        },
+		{
+          name: "Προϊστάμενος Βασιλάκος Θωμάς",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Ζωικής Παραγωγής",
+          children: [
+            {
+              name: "Δημόπουλος Γεώργιος",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Ζωικής Παραγωγής"
+            },
+            {
+              name: "Κολιού Νικολέττα",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Ζωικής Παραγωγής"
+            },
+            {
+              name: "Παχάκη Ροδάνθη",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Ζωικής Παραγωγής"
+            }
+          ]
+        },
+		{
+          name: "Προϊστάμενος Τζαβέλα Ευφροσύνη",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Αλιείας",
+          children: [
+            {
+              name: "Ματζαφλέρη Νίκη",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Αλιείας"
+            },
+            {
+              name: "Ράγκου Βενεδίκτη",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Αλιείας"
+            }
+          ]
+        },
+		{
+          name: "Προϊστάμενος Χαυτούρας Απόστολος",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Γεωργικών Μηχανημάτων & Αγροτικού Εξηλεκτρισμού",
+          children: [
+            {
+              name: "Ράπτης Αθανάσιος",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Γεωργικών Μηχανημάτων & Αγροτικού Εξηλεκτρισμού"
+            }
+          ]
+        },
+		{
+          name: "Προϊστάμενος Σέγκλια Ασημίνα",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Διοικητικής και Γραμματειακής Υποστήριξης",
+          children: [
+            {
+              name: "Μπαμπαλής Στέφανος",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Διοικητικής και Γραμματειακής Υποστήριξης"
+            },
+            {
+              name: "Ντούσια Ανδρομάχη",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Διοικητικής και Γραμματειακής Υποστήριξης"
+            },
+            {
+              name: "Χατζηαβραάμ Χρυσούλα",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Διοικητικής και Γραμματειακής Υποστήριξης"
+            }
+          ]
+        }
+      ]
+    },
+	{
+      name: "Δ/νση Αγροτικής Οικονομίας ΠΕ Τρικάλων",
+      type: "department",
+      phone: "2101111112",
+      email: "agro2@example.gr",
+      department: "Δ/ντης Καρακούση Αργυρώ",
+      children: [
+        {
+          name: "Προϊστάμενος Ντίνου Γεωργία",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Προστασίας Φυτών, Ποιοτικού και Φυτοϋγειονομικού Ελέγχου",
+          children: [
+            {
+              name: "Γαλάνης Ιωάννης",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Προστασίας Φυτών, Ποιοτικού και Φυτοϋγειονομικού Ελέγχου"
+            },
+            {
+              name: "Κατσικά Κυριακή",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Προστασίας Φυτών, Ποιοτικού και Φυτοϋγειονομικού Ελέγχου"
+            },
+            {
+              name: "Κουκουμπάνης Απόστολος",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Προστασίας Φυτών, Ποιοτικού και Φυτοϋγειονομικού Ελέγχου"
+            }
+          ]
+        },
+		{
+          name: "Προϊστάμενος Μαραγκού Ανδρομάχη",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Φυτικής Παραγωγής",
+          children: [
+            {
+              name: "Λύκα Αθηνά",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Φυτικής Παραγωγής"
+            },
+            {
+              name: "Μπακουρτζή Σταματία",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Φυτικής Παραγωγής"
+            },
+            {
+              name: "Ρακοβίτης Νικόλαος",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Φυτικής Παραγωγής"
+            },
+            {
+              name: "Τσαλκιτζόγλου Μαρία",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Φυτικής Παραγωγής"
+            }
+          ]
+        },
+		{
+          name: "Προϊστάμενος Μοσχόβη Αντιόπη",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Αγροτικής Ανάπτυξης και Εφαρμογών Π.Ε. Τρικάλων",
+          children: [
+            {
+              name: "Ζυγουράκη Στέλλα",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Αγροτικής Ανάπτυξης και Εφαρμογών Π.Ε. Τρικάλων"
+            },
+            {
+              name: "Τσιουρής Δημήτριος",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Αγροτικής Ανάπτυξης και Εφαρμογών Π.Ε. Τρικάλων"
+            }
+          ]
+        },
+		{
+          name: "Προϊστάμενος Ιακωβάκη Ελένη",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Ζωικής Παραγωγής",
+          children: [
+            {
+              name: "Γκαντζιού Παναγιώτα",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Ζωικής Παραγωγής"
+            },
+            {
+              name: "Πάντος Σωκράτης",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Ζωικής Παραγωγής"
+            },
+            {
+              name: "Παπανικολάου Ελευθερία",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Ζωικής Παραγωγής"
+            },
+            {
+              name: "Τζέλης Ευάγγελος",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Ζωικής Παραγωγής"
+            }
+          ]
+        },
+		{
+          name: "Προϊστάμενος Νταμάγκα Ευαγγελία",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Γεωργικών Μηχανημάτων & Αγροτικού Εξηλεκτρισμού",
+          children: [
+            {
+              name: "Ευαγγελοπούλου Μαρία",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Γεωργικών Μηχανημάτων & Αγροτικού Εξηλεκτρισμού"
+            },
+            {
+              name: "Ζουλιανίτη Γεωργία",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Γεωργικών Μηχανημάτων & Αγροτικού Εξηλεκτρισμού"
+            },
+            {
+              name: "Κακαλιάγκας Γεώργιος",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Γεωργικών Μηχανημάτων & Αγροτικού Εξηλεκτρισμού"
+            }
+          ]
+        },
+		{
+          name: "Προϊστάμενος Καρακούση Αργυρώ",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Αλιείας",
+          children: [
+            {
+              name: "Καρακούση Αργυρώ",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Αλιείας"
+            }
+          ]
+        },
+		{
+          name: "Προϊστάμενος Χαχάμη Μαρία",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Διοικητικής και Γραμματειακής Υποστήριξης",
+          children: [
+            {
+              name: "Πατσιατζή Ελένη",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Διοικητικής και Γραμματειακής Υποστήριξης"
+            }
+          ]
+        }
+      ]
+    },
+	{
+      name: "Δ/νση Αγροτικής Οικονομίας ΠΕ Καρδίτσας",
+      type: "department",
+      phone: "2101111112",
+      email: "agro2@example.gr",
+      department: "Δ/ντης Κοτρώτσιος Ιωάννης",
+      children: [
+        {
+          name: "Προϊστάμενος Κουκουρίκος Στέφανος",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Προστασίας Φυτών, Ποιοτικού και Φυτοϋγειονομικού Ελέγχου",
+          children: [
+            {
+              name: "Κουσιάς Παύλος",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Προστασίας Φυτών, Ποιοτικού και Φυτοϋγειονομικού Ελέγχου"
+            }
+          ]
+        },
+		{
+          name: "Προϊστάμενος Καμινιώτης Παναγιώτης",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Φυτικής Παραγωγής",
+          children: [
+            {
+              name: "Αμπατζίδου Ελένη",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Φυτικής Παραγωγής"
+            },
+            {
+              name: "Καλόγηρος Δημήτριος",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Φυτικής Παραγωγής"
+            },
+            {
+              name: "Τζώρτζη Παρασκευή",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Φυτικής Παραγωγής"
+            }
+          ]
+        },
+		{
+          name: "Προϊστάμενος Σπυροπούλου Αποστολία",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Αγροτικής Ανάπτυξης και Εφαρμογών",
+          children: [
+            {
+              name: "Λούκας Ευθύμιος Ερνέστος",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Αγροτικής Ανάπτυξης και Εφαρμογών"
+            },
+			{
+              name: "Παπαστολόπουλος Βασίλειος",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Αγροτικής Ανάπτυξης και Εφαρμογών"
+            }
+          ]
+        },
+		{
+          name: "Προϊστάμενος Καριώτου Ευαγγελία",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Ζωικής Παραγωγής",
+          children: [
+            {
+              name: "Κρανής Μιλτιάδης",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Ζωικής Παραγωγής"
+            },
+            {
+              name: "Χόντος Κωνσταντίνος",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Ζωικής Παραγωγής"
+            }
+          ]
+        },
+		{
+          name: "Προϊστάμενος Πιτσογιάννη Ουρανία",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Γεωργικών Μηχανημάτων και Αγροτικού Εξηλεκτρισμού",
+          children: [
+            {
+              name: "Τζουβάρα Παυλίνα",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Γεωργικών Μηχανημάτων και Αγροτικού Εξηλεκτρισμού"
+            }
+          ]
+        },
+		{
+          name: "Προϊστάμενος Καλύβα Μαρία",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Διοικητικής και Γραμματειακής Υποστήριξης",
+          children: [
+            {
+              name: "Γκανάτσιος Νικόλαος",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Διοικητικής και Γραμματειακής Υποστήριξης"
+            }
+          ]
+        },
+		{
+          name: "Προϊστάμενος Κοτρώτσιος Ιωάννης",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Αλιείας",
+          children: [
+            {
+              name: "Κοτρώτσιος Ιωάννης",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Αλιείας"
+            }
+          ]
+        }
+      ]
+    },
+	{
+      name: "Δ/νση Πολιτικής Γης",
+      type: "department",
+      phone: "2101111112",
+      email: "agro2@example.gr",
+      department: "Δ/ντης Παπαθανασίου Κωνσταντίνα",
+      children: [
+        {
+          name: "Προϊστάμενος Παπαθανασίου Κωνσταντίνα",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Διαχείρισης Ακινήτων",
+          children: [
+            {
+              name: "Μπαμπλέκης Κωνσταντίνος",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Διαχείρισης Ακινήτων"
+            },
+            {
+              name: "Νασιάκου Μαρίνα",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Προγραμματισμού Β"
+            }
+          ]
+        },
+		{
+          name: "Προϊστάμενος Τσιτσιούμης Βησσαρίων",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Τοπογραφίας",
+          children: [
+            {
+              name: "Μπουλμπασά Νικολέττα",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Τοπογραφίας"
+            }
+          ]
+        },
+		{
+          name: "Προϊστάμενος Αθάνατου Σταυρούλα",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Τοπογραφίας και Διαχείρισης Ακινήτων  Π.Ε. Καρδίτσας",
+          children: [
+            {
+              name: "Πατούνη Ελένη",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Τοπογραφίας και Διαχείρισης Ακινήτων  Π.Ε. Καρδίτσας"
+            },
+            {
+              name: "Τάντου ΜαρίαΣωτηρία",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Τοπογραφίας και Διαχείρισης Ακινήτων  Π.Ε. Καρδίτσας"
+            }
+          ]
+        },
+		{
+          name: "Προϊστάμενος Δεμιρίδη Ελισσάβετ",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Τοπογραφίας και Διαχείρισης Ακινήτων  Π.Ε. Μαγνησίας και Σποράδων",
+          children: [
+            {
+              name: "Γκαμπλιά Παρασκευή",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Τοπογραφίας και Διαχείρισης Ακινήτων  Π.Ε. Μαγνησίας και Σποράδων"
+            },
+            {
+              name: "Κραβαρίτης Χαράλαμπος",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Τοπογραφίας και Διαχείρισης Ακινήτων  Π.Ε. Μαγνησίας και Σποράδων"
+            },
+            {
+              name: "Λιώτη Μαρίνα",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Τοπογραφίας και Διαχείρισης Ακινήτων  Π.Ε. Μαγνησίας και Σποράδων"
+            },
+            {
+              name: "Τρικιώνης Κων/νος",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Τοπογραφίας και Διαχείρισης Ακινήτων  Π.Ε. Μαγνησίας και Σποράδων"
+            }
+          ]
+        },
+		{
+          name: "Προϊστάμενος Νούσιας Γεώργιος",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Τοπογραφίας και Διαχείρισης Ακινήτων  Π.Ε. Τρικάλων",
+          children: [
+            {
+              name: "Γκουγκουστάμου Θωμαή",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              department: "Τμήμα Τοπογραφίας και Διαχείρισης Ακινήτων  Π.Ε. Τρικάλων"
+            },
+            {
+              email: "Τάσιος Νικόλαος",
+              name: "Ιωάννου Σοφία",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Τοπογραφίας και Διαχείρισης Ακινήτων  Π.Ε. Τρικάλων"
+            }
+          ]
+        },
+		{
+          name: "Προϊστάμενος Παπαδοπούλου Ελένη",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Προγραμματισμού Β",
+          children: [
+            {
+              name: "Νικολάου Αντώνης",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Προγραμματισμού Β"
+            },
+            {
+              name: "Ιωάννου Σοφία",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Προγραμματισμού Β"
+            }
+          ]
+        }
+      ]
+    },
+	{
+      name: "Δ/ντης Κωνσταντινίδης Αθανάσιος",
+      type: "department",
+      phone: "2101111112",
+      email: "agro2@example.gr",
+      department: "Δ/νση  Κτηνιατρικής",
+      children: [
+        {
+          name: "Προϊστάμενος Καρτσούλης Ευάγγελος",
+          type: "director",
+          phone: "2102222223",
+          email: "papadopoulou@example.gr",
+          department: "Τμήμα Υγείας των Ζώων - Λάρισας",
+          children: [
+            {
+              name: " Σακοράφα Χριστίνα",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα Υγείας των Ζώων - Λάρισας"
+			  
+            },
+            {
+              name: " Τσαρούχα Αλίκη",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Υγείας των Ζώων - Λάρισας"
+            },
+            {
+              name: " Τσιαγγάλη Στεφανία",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα Υγείας των Ζώων - Λάρισας"
+            }
+          ]
+        },
+		{
+          name: "Προϊστάμενος Χαλιβέρα Ανθή ",
+          type: "director",
+          phone: "2102222222",
+          email: "kleisiari@example.gr",
+          department: "Τμήμα XXX",
+		  children: [
+            {
+              name: " Χαλιβέρα Ανθή",
+              type: "Υπάλληλος",
+              phone: "2103333335",
+              email: "nikolaou@example.gr",
+              department: "Τμήμα XXX"			  
+            },
+            {
+              name: " Χαλιβέρα Ανθή",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα XXX"
+            },
+            {
+              name: " Χαλιβέρα Ανθή",
+              type: "Υπάλληλος",
+              phone: "2103333336",
+              email: "ioannou@example.gr",
+              department: "Τμήμα XXX"
+			  			  
+            }
+          ],
+        }
+      ]
+    }
+  ]
+};
+
+// -------------------- HIERARCHY --------------------
+const root = d3.hierarchy(data);
+const nodes = root.descendants();
+const links = root.links();
+
+// -------------------- SIMULATION --------------------
+const simulation = d3.forceSimulation(nodes)
+  .force("link", d3.forceLink(links).distance(90).id(d=>d.id))
+  .force("charge", d3.forceManyBody().strength(-180))
+  .force("center", d3.forceCenter(width/2, height/2))
+  .force("collision", d3.forceCollide().radius(40));
+
+// -------------------- LINKS --------------------
+const link = g.selectAll(".link")
+  .data(links)
+  .enter()
+  .append("line")
+  .attr("class","link");
+
+// -------------------- NODES --------------------
+const node = g.selectAll(".node")
+  .data(nodes)
+  .enter()
+  .append("g")
+  .attr("class","node")
+  .call(d3.drag()
+    .on("start", dragstart)
+    .on("drag", dragged)
+    .on("end", dragend)
+  );
+
+// -------------------- COLORS --------------------
+function color(type){
+  return {
+    core:"#f97316",
+    director:"#22c55e",
+    department:"#3b82f6"
+  }[type] || "#94a3b8";
+}
+
+// -------------------- CIRCLES --------------------
+node.append("circle")
+  .attr("r", d =>
+    window.innerWidth < 768
+      ? (d.depth === 0 ? 28 : 16)
+      : (d.depth === 0 ? 20 : 10)
+  )
+  .attr("fill", d => color(d.data.type));
+
+// -------------------- LABELS --------------------
+node.append("text")
+  .attr("dy",-12)
+  .attr("text-anchor","middle")
+  .text(d => d.data.name);
+
+// -------------------- POPUP --------------------
+const popup = d3.select("#popup");
+
+node.on("click", (event, d) => {
+  event.stopPropagation();
+
+  d3.selectAll(".node").classed("active", false);
+  d3.select(event.currentTarget).classed("active", true);
+
+  popup.html(`
+    <button onclick="closePopup()" style="float:right">✖</button>
+    <h3>${d.data.name}</h3>
+
+    <div class="row">🏢 ${d.data.department || "-"}</div>
+
+    <div class="row">
+      📞 ${d.data.phone || "-"}
+      ${d.data.phone ? `<button onclick="copyText('${d.data.phone}')">📋</button>` : ""}
+    </div>
+
+    <div class="row">
+      ✉️ ${d.data.email || "-"}
+      ${d.data.email ? `<button onclick="copyText('${d.data.email}')">📋</button>` : ""}
+    </div>
+  `);
+
+  popup
+    .style("left", (event.pageX + 10) + "px")
+    .style("top", (event.pageY + 10) + "px")
+    .classed("show", true);
+});
+
+// -------------------- CLOSE --------------------
+function closePopup(){
+  popup.classed("show", false);
+  d3.selectAll(".node").classed("active", false);
+}
+
+d3.select("body").on("click", () => {
+  popup.classed("show", false);
+});
+
+// -------------------- COPY --------------------
+function copyText(text){
+  navigator.clipboard.writeText(text);
+}
+
+// -------------------- ZOOM + PAN (IMPORTANT PART) --------------------
+const zoom = d3.zoom()
+  .scaleExtent([0.3, 4])
+  .on("zoom", (event) => {
+    g.attr("transform", event.transform);
+  });
+
+svg.call(zoom);
+
+// -------------------- TICK --------------------
+simulation.on("tick", () => {
+  link
+    .attr("x1", d => d.source.x)
+    .attr("y1", d => d.source.y)
+    .attr("x2", d => d.target.x)
+    .attr("y2", d => d.target.y);
+
+  node.attr("transform", d => `translate(${d.x},${d.y})`);
+});
+
+// -------------------- DRAG --------------------
+function dragstart(event, d){
+  if (!event.active) simulation.alphaTarget(0.3).restart();
+  d.fx = d.x;
+  d.fy = d.y;
+}
+
+function dragged(event, d){
+  d.fx = event.x;
+  d.fy = event.y;
+}
+
+function dragend(event, d){
+  if (!event.active) simulation.alphaTarget(0);
+  d.fx = null;
+  d.fy = null;
+}
+
+</script>
+
+</body>
+</html>
